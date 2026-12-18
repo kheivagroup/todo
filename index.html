@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SyncDo — Cross-Device To-Do List</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Header -->
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">✓</div>
+        <div>
+          <h1>SyncDo</h1>
+          <p class="subtitle">Create, edit &amp; close tasks from any device</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button id="syncStatusBtn" class="sync-pill status-local" type="button" title="Configure cross-device sync">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="syncStatusText">Local Only</span>
+        </button>
+
+        <button id="syncNowBtn" class="icon-btn" type="button" title="Sync now" aria-label="Sync now" hidden>
+          <span class="sync-icon" aria-hidden="true">↻</span>
+        </button>
+
+        <button id="openSyncModalBtn" class="btn btn-secondary btn-sm" type="button">
+          Sync Setup
+        </button>
+
+        <button id="themeToggleBtn" class="icon-btn" type="button" title="Toggle dark/light theme" aria-label="Toggle theme">
+          <span id="themeIcon" aria-hidden="true">🌙</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Stats & Progress -->
+    <section class="stats-bar" aria-label="Task summary">
+      <div class="stat-card">
+        <span class="stat-label">Open</span>
+        <strong id="statOpen" class="stat-value">0</strong>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Closed</span>
+        <strong id="statClosed" class="stat-value">0</strong>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">High Priority</span>
+        <strong id="statHigh" class="stat-value">0</strong>
+      </div>
+      <div class="stat-card stat-progress-card">
+        <div class="progress-header">
+          <span class="stat-label">Completion</span>
+          <strong id="statPercent" class="stat-percent">0%</strong>
+        </div>
+        <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressBar">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Quick Add Task Form -->
+    <section class="composer-card" aria-label="Create a new task">
+      <form id="taskForm" class="task-form">
+        <div class="composer-main">
+          <input
+            id="taskTitleInput"
+            type="text"
+            class="input input-title"
+            placeholder="What needs to be done? (Press Enter to create)"
+            maxlength="200"
+            autocomplete="off"
+            required
+          />
+          <button type="submit" class="btn btn-primary">
+            + Add Task
+          </button>
+        </div>
+
+        <div class="composer-options">
+          <input
+            id="taskNotesInput"
+            type="text"
+            class="input input-sm"
+            placeholder="Optional notes or details..."
+            maxlength="500"
+            autocomplete="off"
+          />
+          <select id="taskPriorityInput" class="select select-sm" aria-label="Priority">
+            <option value="medium" selected>Priority: Medium</option>
+            <option value="high">Priority: High</option>
+            <option value="low">Priority: Low</option>
+          </select>
+          <input
+            id="taskTagInput"
+            type="text"
+            class="input input-sm input-tag"
+            list="tagSuggestions"
+            placeholder="Tag (e.g. Work)"
+            maxlength="32"
+            autocomplete="off"
+          />
+          <datalist id="tagSuggestions">
+            <option value="General"></option>
+            <option value="Work"></option>
+            <option value="Personal"></option>
+            <option value="Shopping"></option>
+            <option value="Urgent"></option>
+          </datalist>
+          <input
+            id="taskDueInput"
+            type="date"
+            class="input input-sm input-date"
+            aria-label="Due date"
+          />
+        </div>
+      </form>
+    </section>
+
+    <!-- Filters & Controls -->
+    <section class="controls-bar" aria-label="Filter and sort tasks">
+      <div class="filter-tabs" role="tablist" aria-label="Task status filter">
+        <button class="tab-btn active" type="button" role="tab" data-filter="all" aria-selected="true">
+          All <span class="tab-count" id="countAll">0</span>
+        </button>
+        <button class="tab-btn" type="button" role="tab" data-filter="open" aria-selected="false">
+          Open <span class="tab-count" id="countOpen">0</span>
+        </button>
+        <button class="tab-btn" type="button" role="tab" data-filter="closed" aria-selected="false">
+          Closed <span class="tab-count" id="countClosed">0</span>
+        </button>
+      </div>
+
+      <div class="controls-right">
+        <input
+          id="searchInput"
+          type="search"
+          class="input input-sm search-input"
+          placeholder="Search tasks, tags, devices..."
+          aria-label="Search tasks"
+        />
+        <select id="priorityFilter" class="select select-sm" aria-label="Filter by priority">
+          <option value="all">All Priorities</option>
+          <option value="high">High Only</option>
+          <option value="medium">Medium Only</option>
+          <option value="low">Low Only</option>
+        </select>
+        <select id="sortSelect" class="select select-sm" aria-label="Sort tasks">
+          <option value="newest">Sort: Newest</option>
+          <option value="priority">Sort: Priority</option>
+          <option value="due">Sort: Due Date</option>
+          <option value="updated">Sort: Recently Updated</option>
+        </select>
+      </div>
+    </section>
+
+    <!-- Bulk Actions Bar -->
+    <div class="bulk-bar">
+      <span class="device-badge" id="deviceBadge">Device: Desktop</span>
+      <div class="bulk-actions">
+        <button id="closeAllVisibleBtn" class="btn-link" type="button">Close all open</button>
+        <button id="clearClosedBtn" class="btn-link danger" type="button">Delete closed</button>
+      </div>
+    </div>
+
+    <!-- Task List -->
+    <main>
+      <ul id="taskList" class="task-list" aria-live="polite"></ul>
+
+      <div id="emptyState" class="empty-state" hidden>
+        <div class="empty-illustration" aria-hidden="true">📋</div>
+        <h2 id="emptyTitle">No tasks yet</h2>
+        <p id="emptySubtitle">Add a task above, or open Sync Setup to connect your phone, tablet, and computer.</p>
+      </div>
+    </main>
+  </div>
+
+  <!-- Edit Task Modal -->
+  <div id="editModal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="editModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="editModalTitle">Edit Task</h2>
+        <button id="closeEditModalBtn" class="icon-btn" type="button" aria-label="Close modal">✕</button>
+      </div>
+      <form id="editTaskForm" class="modal-body">
+        <input type="hidden" id="editTaskId" />
+        <label class="field">
+          <span>Title</span>
+          <input id="editTitleInput" type="text" class="input" maxlength="200" required />
+        </label>
+        <label class="field">
+          <span>Notes</span>
+          <textarea id="editNotesInput" class="input textarea" rows="3" maxlength="500"></textarea>
+        </label>
+        <div class="field-row">
+          <label class="field">
+            <span>Priority</span>
+            <select id="editPriorityInput" class="select">
+              <option value="high">High</option>
+              <option value="medium">Medium</option>
+              <option value="low">Low</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Tag</span>
+            <input id="editTagInput" type="text" class="input" list="tagSuggestions" maxlength="32" />
+          </label>
+          <label class="field">
+            <span>Due Date</span>
+            <input id="editDueInput" type="date" class="input" />
+          </label>
+        </div>
+        <div class="modal-meta" id="editTaskMeta"></div>
+        <div class="modal-footer">
+          <button id="editToggleStatusBtn" type="button" class="btn btn-secondary">Close Task</button>
+          <div class="modal-footer-right">
+            <button id="editDeleteBtn" type="button" class="btn btn-danger">Delete</button>
+            <button type="submit" class="btn btn-primary">Save Changes</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Cross-Device Sync Modal -->
+  <div id="syncModal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="syncModalTitle">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <div>
+          <h2 id="syncModalTitle">Cross-Device Sync</h2>
+          <p class="modal-subtitle">Create &amp; close tasks from any phone, tablet, or computer</p>
+        </div>
+        <button id="closeSyncModalBtn" class="icon-btn" type="button" aria-label="Close sync setup">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <!-- Device Name -->
+        <div class="field-row">
+          <label class="field" style="flex: 1;">
+            <span>This Device's Name</span>
+            <input id="deviceNameInput" type="text" class="input" placeholder="e.g. Navaf's Laptop or iPhone" maxlength="40" />
+          </label>
+          <label class="field" style="flex: 1;">
+            <span>Sync Provider</span>
+            <select id="syncProviderSelect" class="select">
+              <option value="local">Local Only (This browser + tabs)</option>
+              <option value="firebase">Firebase Realtime DB (Instant Live Sync)</option>
+              <option value="gist">GitHub Gist (Private Cloud Sync)</option>
+              <option value="custom">Custom REST / Self-Hosted Server</option>
+            </select>
+          </label>
+        </div>
+
+        <!-- Provider: Local -->
+        <div id="panelLocal" class="provider-panel">
+          <p class="info-box">
+            Tasks are saved in this browser's <code>localStorage</code> and automatically stay in sync across tabs on this device.
+            To sync across different devices (phone &harr; laptop), choose <strong>Firebase Realtime DB</strong>, <strong>GitHub Gist</strong>, or <strong>Custom REST</strong> above.
+          </p>
+        </div>
+
+        <!-- Provider: Firebase -->
+        <div id="panelFirebase" class="provider-panel" hidden>
+          <div class="info-box">
+            <strong>Real-time push sync:</strong> Uses Firebase Realtime Database REST + Server-Sent Events (SSE) — tasks created or closed on one device appear on all others within ~1 second.
+          </div>
+          <label class="field">
+            <span>Firebase Realtime Database URL</span>
+            <input id="fbUrlInput" type="url" class="input" placeholder="https://your-project-default-rtdb.firebaseio.com" />
+          </label>
+          <div class="field-row">
+            <label class="field" style="flex: 1;">
+              <span>Sync Room Code (use the same code on all devices)</span>
+              <div class="input-with-btn">
+                <input id="fbRoomInput" type="text" class="input" placeholder="e.g. my-team-todo-4821" maxlength="64" />
+                <button id="generateFbRoomBtn" type="button" class="btn btn-secondary btn-sm">Generate</button>
+              </div>
+            </label>
+            <label class="field" style="flex: 1;">
+              <span>Optional Auth Token / Secret</span>
+              <input id="fbAuthInput" type="password" class="input" placeholder="Leave blank if rules allow room access" />
+            </label>
+          </div>
+        </div>
+
+        <!-- Provider: GitHub Gist -->
+        <div id="panelGist" class="provider-panel" hidden>
+          <div class="info-box">
+            <strong>Private Cloud Sync:</strong> Stores your encrypted/JSON task list in a private GitHub Gist. Create a GitHub Personal Access Token with only the <code>gist</code> permission.
+          </div>
+          <label class="field">
+            <span>GitHub Personal Access Token (<code>gist</code> scope)</span>
+            <input id="gistTokenInput" type="password" class="input" placeholder="ghp_..." />
+          </label>
+          <label class="field">
+            <span>Gist ID (leave empty &amp; click "Create Sync Gist" on your first device)</span>
+            <div class="input-with-btn">
+              <input id="gistIdInput" type="text" class="input" placeholder="Paste existing Gist ID on other devices" />
+              <button id="createGistBtn" type="button" class="btn btn-secondary btn-sm">Create Sync Gist</button>
+            </div>
+          </label>
+        </div>
+
+        <!-- Provider: Custom REST -->
+        <div id="panelCustom" class="provider-panel" hidden>
+          <div class="info-box">
+            <strong>Custom Server Sync:</strong> Connect to any REST endpoint (or the included optional <code>server.js</code>) supporting <code>GET</code> &amp; <code>PUT</code> JSON (<code>{"tasks": {...}}</code>).
+          </div>
+          <label class="field">
+            <span>Sync Endpoint URL</span>
+            <input id="customUrlInput" type="url" class="input" placeholder="http://192.168.1.10:3000/api/rooms/default" />
+          </label>
+          <div class="field-row">
+            <label class="field" style="flex: 1;">
+              <span>Optional Bearer Token</span>
+              <input id="customTokenInput" type="password" class="input" placeholder="Optional API token" />
+            </label>
+            <label class="field checkbox-field">
+              <input id="customSseInput" type="checkbox" />
+              <span>Enable SSE stream (<code>/events</code>)</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Share & Backup Tools -->
+        <div class="sync-tools">
+          <div class="sync-tools-row">
+            <button id="copyPairLinkBtn" type="button" class="btn btn-secondary btn-sm" title="Copies a link containing your non-secret room settings (or full settings if confirmed)">
+              🔗 Copy Pairing Link
+            </button>
+            <button id="exportJsonBtn" type="button" class="btn btn-secondary btn-sm">
+              ⬇ Export JSON
+            </button>
+            <label class="btn btn-secondary btn-sm file-btn">
+              ⬆ Import JSON
+              <input id="importJsonInput" type="file" accept="application/json,.json" hidden />
+            </label>
+          </div>
+          <p id="syncDiagnostics" class="diagnostics-text">Status: Local storage active</p>
+        </div>
+
+        <div class="modal-footer">
+          <button id="disconnectSyncBtn" type="button" class="btn btn-danger btn-sm">Disconnect Cloud</button>
+          <div class="modal-footer-right">
+            <button id="syncNowModalBtn" type="button" class="btn btn-secondary">Sync Now</button>
+            <button id="saveSyncBtn" type="button" class="btn btn-primary">Save &amp; Connect</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
